@@ -3,9 +3,8 @@
 For Windows 10 or 11 on an Intel or AMD PC. It takes **20 to 30 minutes**, most of it waiting.
 
 > [!NOTE]
-> Tested end to end on Linux, and on a Mac running from source. The Windows program hasn't converted a real
-> display yet. If you try it,
-> please say how it went, whether it worked or not, in the
+> Users have converted 8" and 10" displays with the Windows program ([#3](https://github.com/TRusselo/lenovo-display-ha-kiosk/issues/3), [#5](https://github.com/TRusselo/lenovo-display-ha-kiosk/issues/5)). If you try it, please say
+> how it went, whether it worked or not, in the
 > [Home Assistant Community thread](https://community.home-assistant.io/t/lenovo-smart-display-8-as-a-de-googled-ha-dashboard-running-kiosk-satellite-w-assist-working-testers-wanted/1033810) or the [XDA thread](https://xdaforums.com/t/lenovo-smart-display-8-home-assistant-kiosk-satellite.4808181/) (no GitHub account needed), or [open an issue](../../../issues).
 
 New to this? [Words you'll see](../README.md#words-youll-see) explains terminal, EDL mode, fastboot mode and
@@ -13,7 +12,8 @@ verified boot in a few lines.
 
 ## 1. What you need
 
-- A **Lenovo Smart Display 8**: the label on the back says **SD-8501F**. Other models aren't supported.
+- A **Lenovo Smart Display 8**: the label on the back says **SD-8501F**. The **Smart Display 10** (SD-X701B) works
+  too, with `--force-model`: see [Displays](../README.md#displays). Other models aren't supported.
 - A **USB data cable**. Many cheap cables only charge. One that has moved photos off a phone is a good sign.
   If the display doesn't show up on USB, see [the guide](GUIDE.md#if-the-display-doesnt-show-up-on-usb).
 - About **12 GB free** on the PC.

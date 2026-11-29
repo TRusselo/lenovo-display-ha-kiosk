@@ -20,7 +20,7 @@ are switched off.
 
 > [!CAUTION]
 > **Vibecoded, unaudited, your risk.** The code, notes and docs were written by an AI (Claude) in conversation
-> with the author, and tested on two displays. It unlocks verified boot and replaces the operating system, so
+> with the author, and tested by the author on two 8" displays and by users on more, 8" and 10". It unlocks verified boot and replaces the operating system, so
 > **it can brick the display.** Make the backup the tool offers. No warranty, no support.
 
 ## Displays
@@ -28,7 +28,7 @@ are switched off.
 |    | Display | Model | Status |
 |----|---------|-------|--------|
 | ✅ | Lenovo Smart Display 8 | SD-8501F | **Supported**, tested on two displays. Displays still on Lenovo's original 2018 software should convert since 0.2.5, following what worked by hand on two of them; the tool's own run on one is untested ([#6](https://github.com/TRusselo/lenovo-display-ha-kiosk/issues/6), [#7](https://github.com/TRusselo/lenovo-display-ha-kiosk/issues/7)). [Device notes](devices/amber/README.md) |
-| ⚠️ | Lenovo Smart Display 10 | SD-X701B | **Works with `--force-model`**, reported by one user on two runs ([#5](https://github.com/TRusselo/lenovo-display-ha-kiosk/issues/5)). Not tested by the author. [Notes](devices/README.md) |
+| ⚠️ | Lenovo Smart Display 10 | SD-X701B | **Works with `--force-model`**, reported by several users on Windows and Linux, all 18 steps on 0.2.11 ([#5](https://github.com/TRusselo/lenovo-display-ha-kiosk/issues/5), [#8](https://github.com/TRusselo/lenovo-display-ha-kiosk/issues/8)). Not tested by the author. [Notes](devices/README.md) |
 | ❓ | Lenovo Smart Display M10 (Japan) | SD-X501F | **Not tried.** A 10" board with the 8" screen and no speaker amplifier ([#4](https://github.com/TRusselo/lenovo-display-ha-kiosk/issues/4)). |
 | ❌ | Lenovo Smart Display 7 | CD-17302F | **Not supported.** Different firmware: don't use `--force-model` on it. |
 
@@ -41,10 +41,11 @@ What has been seen working on each:
 | Flash and boot | ✅ | ✅ | ❓ |
 | Kiosk Satellite | ✅ | ✅ | ❓ |
 | Microphone gain (mixer) | ✅ | ✅ | ❓ |
-| Speaker | ✅ | not reported | ❌ no amplifier |
+| Speaker | ✅ | ✅ | ❌ no amplifier |
 | Volume buttons | ✅ | ✅ | ❓ |
 | Light sensor (screen brightness) | ✅ | ✅ | ❓ |
-| On-screen keyboard for Wi-Fi | ✅ | ⚠️ none showed; setup joins Wi-Fi from the computer instead | ❓ |
+| Wake word and Assist | ✅ | ✅ | ❓ |
+| On-screen keyboard for Wi-Fi | ✅ | ✅ setup adds one, or joins Wi-Fi from the computer | ❓ |
 
 ✅ works, ⚠️ works with a caveat, ❓ not tried, ❌ doesn't work. If you've run it on another display, or
 filled in a ❓, please [open an issue](https://github.com/TRusselo/lenovo-display-ha-kiosk/issues).
@@ -56,8 +57,8 @@ models only, at your own risk. Follow the [Quick start](#quick-start) below, add
 - Mac and Linux: `./lhk/lhk setup --force-model`
 
 Setup warns that the model is untested and carries on. Keep the backup it makes. For Wi-Fi, setup asks for
-the network name and password in the terminal and joins from the computer, since no on-screen keyboard
-showed on the 10". Press Enter instead to join on the display.
+the network name and password in the terminal and joins from the computer. Press Enter instead to join on the
+display, with the on-screen keyboard setup adds.
 
 ## What you get
 

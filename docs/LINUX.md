@@ -1,6 +1,7 @@
 # Linux, step by step
 
-For x86-64 PCs. It takes **20 to 30 minutes**, most of it waiting. On other CPUs, use the
+For x86-64 PCs. It takes **20 to 30 minutes**, most of it waiting. Tested end to end by the author and by users
+(Arch Linux, Fedora), on 8" and 10" displays ([#8](https://github.com/TRusselo/lenovo-display-ha-kiosk/issues/8)). On other CPUs, use the
 [Python method](PYTHON.md).
 
 New to this? [Words you'll see](../README.md#words-youll-see) explains terminal, EDL mode, fastboot mode and
@@ -8,7 +9,8 @@ verified boot in a few lines.
 
 ## 1. What you need
 
-- A **Lenovo Smart Display 8**: the label on the back says **SD-8501F**. Other models aren't supported.
+- A **Lenovo Smart Display 8**: the label on the back says **SD-8501F**. The **Smart Display 10** (SD-X701B) works
+  too, with `--force-model`: see [Displays](../README.md#displays). Other models aren't supported.
 - A **USB data cable**. Many cheap cables only charge. One that has moved photos off a phone is a good sign.
   If the display doesn't show up on USB, see [the guide](GUIDE.md#if-the-display-doesnt-show-up-on-usb).
 - About **12 GB free**.
