@@ -89,10 +89,10 @@ fastboot oem at-unlock-vboot default_credential
 
 **Never run `fastboot oem at-lock-vboot`** after flashing the userdebug build. It can hard-brick the display.
 
-## 5. `flash`: flash the userdebug build to slot A
+## 5. `flash`: flash the userdebug build
 
 0. **Check the slots first.** Some displays run from slot B after an update. This step flashes slot A and
-   makes it active, but never writes the per-slot firmware. `fastboot getvar current-slot` says which slot runs.
+   makes it active (slot B in one case below), but never writes the per-slot firmware. `fastboot getvar current-slot` says which slot runs.
    - **Running slot A, and `fastboot getvar slot-successful:a` says `yes`:** go on. Slot A's own firmware is
      what starts the display now.
    - **Running slot B:** compare the two slots in your backup, `NAME_a.bin` with `NAME_b.bin` (for example
@@ -101,22 +101,25 @@ fastboot oem at-unlock-vboot default_credential
      - Every pair identical, as on the tested displays: go on.
      - Only radio firmware differs: one display like this worked after the conversion, so `lhk` goes on with a
        note.
-     - **Any bootloader part differs: stop.** Slot A may be too old to start the new system. Please report it.
+     - **Any bootloader part differs:** slot A may be too old to start the new system, so flash **slot B**
+       instead (`boot_b` and so on, then `fastboot set_active b`). Slot B's bootloader is the one starting the
+       display, and slot A keeps its stock system as the fallback. `lhk` does this with a note
+       ([#9](https://github.com/TRusselo/lenovo-display-ha-kiosk/issues/9)).
    - Without a backup, this can't be checked. Don't move the backup away to get past the check: `lhk restore`
      needs it.
 0. **Check the bootloader.** Lenovo's original 2018 bootloader (libavb 1.0) can't read the userdebug
    `vbmeta_a`: two of its entries, `factory` and `oem_bootloader`, need libavb 1.1. It rejects the whole file
    even with verified boot unlocked, so slot A never starts and the display goes back to slot B
    ([#6](https://github.com/TRusselo/lenovo-display-ha-kiosk/issues/6)). The final bootloader has the text
-   `avb.persistent_digest.` in it; the original doesn't: `grep -c avb.persistent_digest aboot_a.bin` in your
-   backup's `partitions` folder prints `0` for the original. On those, `lhk` flashes a copy of `vbmeta_a`
+   `avb.persistent_digest.` in it; the original doesn't: `grep -c avb.persistent_digest aboot_a.bin` (or `aboot_b.bin`
+   when flashing slot B) in your backup's `partitions` folder prints `0` for the original. On those, `lhk` flashes a copy of `vbmeta_a`
    without those two entries, with verity off, signed with a throwaway key (any key is accepted while verified
    boot is unlocked). Everything else is flashed as usual. Don't copy a bootloader from another display
    instead: a bad write there can leave a display unable to start at all.
 1. Extract `FRW.bin` from the `.7z`. It's a whole-disk image laid out like the **10"**.
 2. Read **its own** partition table, and copy out `boot_a`, `system_a`, `vendor_a`, `oem_a` and `vbmeta_a`.
    `lhk` does this; by hand, use the GPT's first LBA and sector count with `dd`, at 512-byte sectors.
-3. Flash to slot A only:
+3. Flash to slot A only (or the same images to the `_b` names, and `set_active b`, in the slot B case above):
 
    ```bash
    fastboot flash boot_a boot_a.img

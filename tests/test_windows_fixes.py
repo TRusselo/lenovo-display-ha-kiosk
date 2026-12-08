@@ -108,7 +108,7 @@ def _flash_ctx(tmp_path, monkeypatch, slot, differ, a_ok="yes"):
     for base in SLOT_FIRMWARE:
         same = b"same avb.persistent_digest." if base == "aboot" else b"same"     # the final bootloader
         (parts / f"{base}_a.bin").write_bytes(same)
-        (parts / f"{base}_b.bin").write_bytes(b"other" if base in differ else same)
+        (parts / f"{base}_b.bin").write_bytes(same.replace(b"same", b"other") if base in differ else same)
     runner = FakeRunner({
         ("-s", "S1", "getvar", "at-vboot-state"): Result(0, UNLOCKED),
         ("-s", "S1", "getvar", "product"): Result(0, "product: msm8x53\n"),
@@ -139,11 +139,13 @@ def test_running_slot_a_flashes_even_when_slot_b_differs(tmp_path, monkeypatch):
 
 def test_slot_a_made_active_but_never_started_is_still_checked(tmp_path, monkeypatch):
     # A slot-B display after set_active a (an earlier run, or the moved-backup workaround)
-    # reports current-slot a, but slot A has never started: check it as slot B.
+    # reports current-slot a, but slot A has never started: check it as slot B, and since
+    # slot A's bootloader differs, flash slot B (issue 9).
     ctx, runner = _flash_ctx(tmp_path, monkeypatch, "a", {"aboot"}, a_ok="no")
-    with pytest.raises(flash.FlashRefused):
-        flash.FlashStep().run(ctx)
-    assert not _flashed(runner)
+    flash.FlashStep().run(ctx)
+    ops = [c[3:5] for c in runner.calls if c[3:4] in (["flash"], ["set_active"])]
+    assert ["set_active", "b"] in ops and ["flash", "boot_b"] in ops
+    assert not [o for o in ops if o[0] == "flash" and o[1].endswith("_a")]
 
 
 def test_running_slot_b_with_only_radio_firmware_differing_warns_and_flashes(tmp_path, monkeypatch):
@@ -154,13 +156,18 @@ def test_running_slot_b_with_only_radio_firmware_differing_warns_and_flashes(tmp
     assert any("dsp" in l and "Note" in l for l in ctx.ui.lines)
 
 
-def test_running_slot_b_with_a_different_bootloader_still_stops(tmp_path, monkeypatch):
+def test_running_slot_b_with_a_different_bootloader_flashes_slot_b(tmp_path, monkeypatch):
+    # Issue 9: slot B has the 2021 bootloader chain, slot A the 2020 one. Slot B's chain is what
+    # starts the display, so the userdebug build goes to slot B, and slot A stays stock.
     ctx, runner = _flash_ctx(tmp_path, monkeypatch, "b", {"aboot", "dsp"})
-    with pytest.raises(flash.FlashRefused) as e:
-        flash.FlashStep().run(ctx)
-    assert "aboot" in str(e.value) and "dsp" not in str(e.value)
-    assert "lhk restore" in str(e.value)       # don't move the backup away to get past it
-    assert not _flashed(runner)
+    flash.FlashStep().run(ctx)
+    ops = [c[3:] for c in runner.calls if c[3:4] in (["flash"], ["erase"], ["set_active"], ["reboot"])]
+    images = {n: tmp_path / f"{n}.img" for n in flash.FLASH_SET}
+    assert ops == ([["flash", n[:-2] + "_b", str(images[n])] for n in flash.FLASH_SET]
+                   + [["erase", "userdata"], ["set_active", "b"], ["reboot"]])
+    assert ctx.state["flash_slot"] == "b"
+    text = " ".join(ctx.ui.lines)
+    assert "slot B" in text and "aboot" in text
 
 
 # --- Issue 5: an untested model had no on-screen keyboard for its Wi-Fi password ------------

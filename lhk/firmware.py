@@ -13,7 +13,9 @@ from pathlib import Path
 SECTOR = 512
 CHUNK = 4 << 20
 
-# Only these are flashed, to slot A. Slot B stays stock as a fallback.
+# Only these are flashed: to slot A, or to slot B as boot_b and so on when slot A's
+# bootloader differs from that of the running slot B (lhk/flash.py). The other slot
+# stays stock as a fallback.
 FLASH_SET = ["boot_a", "system_a", "vendor_a", "oem_a", "vbmeta_a"]
 
 # Never written, on either slot. dsp/modem/drm/bluetooth keep the 8"'s own

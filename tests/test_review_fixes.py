@@ -196,7 +196,7 @@ def test_run_steps_says_when_everything_is_done(tmp_path):
 # I9: allow-list, case-insensitive
 @pytest.mark.parametrize("args", [["flashing", "lock_critical"], ["flashing", "LOCK"], ["-w"], ["update", "x.zip"],
                                   ["flashall"], ["boot", "x.img"], ["flash", "userdata", "img"],
-                                  ["FLASH", "partition", "x"], ["oem", "device-info"], ["set_active", "b"]])
+                                  ["FLASH", "partition", "x"], ["oem", "device-info"], ["set_active", "c"], ["set_active", "all"]])
 def test_assert_safe_is_an_allow_list(args):
     with pytest.raises(flash.ForbiddenCommand):
         flash.assert_safe(args)

@@ -94,8 +94,10 @@ These are proven on two displays; `GUIDE.md` and `NOTES.md` have the detail.
   (`OIMK.211005.001-userdebug-blueberry-FRW.7z`, archive.org).
 - From it, extract only `boot_a`, `system_a`, `vendor_a`, `oem_a` and `vbmeta_a`,
   by reading its GPT.
-- Flash slot A only. Never the partition table or the bootloader chain. Slot B
-  stays stock.
+- Flash slot A only, and slot B stays stock. The one exception: a display
+  running from slot B whose slot A has a different bootloader chain is flashed
+  in slot B, and slot A stays stock (issue 9). Never the partition table or the
+  bootloader chain.
 - Use `fastboot erase userdata`, not `format`.
 
 **Backup**
@@ -218,7 +220,7 @@ These are proven on two displays; `GUIDE.md` and `NOTES.md` have the detail.
 2. **Downloads:** fetch and verify everything into a local cache.
 3. **Backup (EDL):** recommended; skippable with the warning.
 4. **Fastboot and AVB unlock.**
-5. **Flash** the userdebug images to slot A, then erase `userdata`.
+5. **Flash** the userdebug images to slot A (slot B in the issue 9 case), then erase `userdata`.
 6. **First boot:** `adb root`, disable verity, remount.
 7. **Time zone data update** (if the spike works).
 8. **On the display:** Wi-Fi and time zone in the Things menu, which the tool

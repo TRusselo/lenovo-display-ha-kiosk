@@ -2,6 +2,13 @@
 
 What changed for people converting a display. Newest first.
 
+## Unreleased
+
+- **Displays whose two slots have different bootloaders can now be converted.** Setup used to stop at the
+  flash step when a display ran from slot B and slot A had an older bootloader. It now flashes slot B, whose
+  bootloader is the one starting the display, and leaves slot A's stock system as the fallback. Nothing
+  changes for other displays. Reported on an SD-8501F (issue 9).
+
 ## 0.2.11 (2026-11-24)
 
 - **Running from source on Windows: the unlock no longer fails with "No unlock credentials were found".** The

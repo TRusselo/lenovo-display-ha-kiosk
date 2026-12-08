@@ -540,6 +540,19 @@ def test_first_start_says_how_to_check_a_silent_fallback(tmp_path, monkeypatch):
     assert "slot-unbootable:a" in text and "--from flash" in text
 
 
+def test_the_fallback_check_names_the_slot_that_was_flashed(tmp_path, monkeypatch):
+    # Issue 9: a display flashed in slot B
+    import subprocess as sp
+    monkeypatch.setattr(system, "_wait_usb", lambda ctx, timeout: (_ for _ in ()).throw(sp.TimeoutExpired("adb", 1)))
+    runner = FakeRunner({BOOTED: Result(1, "")})
+    ctx = sys_ctx(tmp_path, runner, ["stop"])
+    ctx.state["flash_slot"] = "b"
+    with pytest.raises(system.SetupFailed):
+        system.wait_booted(ctx, why="the new system's first start", first_start=True)
+    text = " ".join(ctx.ui.lines)
+    assert "slot-unbootable:b" in text and "slot B" in text and "slot A" not in text
+
+
 def test_later_restarts_dont_mention_a_fallback(tmp_path):
     import subprocess as sp
     runner = FakeRunner({BOOTED: Result(1, ""), WAIT: sp.TimeoutExpired("adb", 300)})

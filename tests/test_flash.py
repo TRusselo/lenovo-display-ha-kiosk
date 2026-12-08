@@ -79,6 +79,10 @@ def test_unlock_fails_if_still_locked(tmp_path, monkeypatch):
     ["flash", "partition", "x.img"],
     ["flash", "devinfo", "x.img"],
     ["flash", "sbl1_a", "x.img"],
+    ["flash", "sbl1_b", "x.img"],
+    ["flash", "aboot_b", "x.img"],
+    ["flash", "dsp_b", "x.img"],
+    ["set_active", "c"],
     ["flash", "dsp_a", "x.img"],
     ["oem", "at-lock-vboot"],
     ["flashing", "lock"],
@@ -91,7 +95,8 @@ def test_assert_safe_blocks_lock_and_partition_table(args):
 
 
 def test_assert_safe_allows_the_plan():
-    for args in (["flash", "boot_a", "b.img"], ["erase", "userdata"], ["set_active", "a"], ["reboot"],
+    for args in (["flash", "boot_a", "b.img"], ["flash", "vbmeta_b", "v.img"], ["erase", "userdata"],
+                 ["set_active", "a"], ["set_active", "b"], ["reboot"],
                  ["getvar", "at-vboot-state"], ["oem", "at-unlock-vboot", "default_credential"]):
         assert_safe(args)
 
@@ -183,16 +188,39 @@ def test_differing_slots_names_mismatches(tmp_path):
     assert differing_slots(write_backup(tmp_path, differ={"aboot", "dsp"})) == ["aboot", "dsp"]
 
 
-def test_flash_refuses_when_bootloader_slots_differ(tmp_path, monkeypatch):
+def test_flash_uses_slot_b_when_bootloader_slots_differ(tmp_path, monkeypatch):
+    # Issue 9
     write_backup(tmp_path, differ={"sbl1"})
     runner = FakeRunner(fb_responses(UNLOCKED, slot="b"))
     ctx = make_ctx(tmp_path, runner)
     ctx.state["progress_id"] = "display"
+    imgs = fake_images(tmp_path)
+    monkeypatch.setattr(flash, "prepare_images", lambda ctx: imgs)
+    FlashStep().run(ctx)
+    ops = [c[1:] for c in runner.calls if c[0] == "fastboot" and "getvar" not in c]
+    assert ops == ([["-s", "S1", "flash", n[:-2] + "_b", str(imgs[n])] for n in flash.FLASH_SET]
+                   + [["-s", "S1", "erase", "userdata"], ["-s", "S1", "set_active", "b"],
+                      ["-s", "S1", "reboot"]])
+
+
+def test_flash_records_slot_a_normally(tmp_path, monkeypatch):
+    ctx = make_ctx(tmp_path, FakeRunner(fb_responses(UNLOCKED)))
     monkeypatch.setattr(flash, "prepare_images", lambda ctx: fake_images(tmp_path))
-    with pytest.raises(flash.FlashRefused) as e:
-        FlashStep().run(ctx)
-    assert "sbl1" in str(e.value)
-    assert not [c for c in runner.calls if c[3:4] in (["flash"], ["erase"])]
+    FlashStep().run(ctx)
+    assert ctx.state["flash_slot"] == "a"
+
+
+def test_old_bootloader_in_slot_b_gets_the_readable_vbmeta(tmp_path, monkeypatch, small_key):
+    # Flashing slot B: it's slot B's aboot that has to read the vbmeta, not slot A's.
+    write_backup(tmp_path, differ={"aboot"})          # aboot_b is the 2018 one here
+    runner = FakeRunner(fb_responses(UNLOCKED, slot="b"))
+    ctx = make_ctx(tmp_path, runner)
+    ctx.state["progress_id"] = "display"
+    imgs = _real_shaped_images(tmp_path)
+    monkeypatch.setattr(flash, "prepare_images", lambda ctx: imgs)
+    FlashStep().run(ctx)
+    sent = Path([c for c in runner.calls if c[3:5] == ["flash", "vbmeta_b"]][0][5])
+    assert sent != imgs["vbmeta_a"]
 
 
 def test_flash_proceeds_when_slots_match(tmp_path, monkeypatch):
