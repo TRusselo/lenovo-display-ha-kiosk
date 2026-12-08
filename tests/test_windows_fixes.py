@@ -379,3 +379,16 @@ def test_stopping_adb_is_skipped_before_it_was_downloaded(tmp_path, monkeypatch)
     monkeypatch.setattr(cli, "run_steps", lambda steps, ctx, **kw: None)
     assert cli.main(["setup", "--workdir", str(tmp_path)]) == 0
     assert not [c for c in runner.calls if "kill-server" in c]
+
+
+def test_rerun_after_slot_b_fell_back_to_slot_a_flashes_slot_b_again(tmp_path, monkeypatch):
+    # Issue 9 follow-up: slot B was flashed but didn't start, so the bootloader went back to stock
+    # slot A, which now reports current-slot a and slot-successful:a yes. The fallback hint says to
+    # rerun --from flash: that must give slot B fresh tries, never put the 2021 build on slot A's
+    # older bootloader.
+    ctx, runner = _flash_ctx(tmp_path, monkeypatch, "a", {"aboot"}, a_ok="yes")
+    ctx.state["flash_slot"] = "b"
+    flash.FlashStep().run(ctx)
+    ops = [c[3:5] for c in runner.calls if c[3:4] in (["flash"], ["set_active"])]
+    assert ["set_active", "b"] in ops
+    assert not [o for o in ops if o[0] == "flash" and o[1].endswith("_a")]

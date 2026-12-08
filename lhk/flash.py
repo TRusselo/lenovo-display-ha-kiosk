@@ -79,6 +79,12 @@ def check_slot_firmware(ctx, ident=None) -> str:
     """The slot to flash: A, unless the display runs from slot B and slot A's never-flashed
     bootloader chain differs from slot B's. Then slot B's own chain is the one known to start
     it, so the build goes to slot B (see lhk/slots.py)."""
+    if ctx.state.get("flash_slot") == "b":
+        # Chosen before for this display. If slot B then didn't start, the bootloader went back to
+        # stock slot A, which now runs and looks successful: never take that for "slot A is fine".
+        ctx.ui.say("Note: this display was set up for slot B before (its slot A has a different bootloader), "
+                   "so the new system goes to slot B again.")
+        return "b"
     if ident is not None and ident.current_slot.lstrip("_") == "a" and ident.slot_a_successful:
         # Slot A's own firmware is starting the display now: flashing A keeps it. Only when slot A
         # has started: after set_active a on a slot-B display, it reports slot A before it ever has.

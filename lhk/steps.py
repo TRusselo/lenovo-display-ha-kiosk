@@ -82,6 +82,9 @@ def _load(ctx: Context) -> list[str]:
     if data.get("serial"):
         # Later steps refuse a different display than the one this progress is for.
         ctx.state["bound_serial"] = data["serial"]
+    if data.get("flash_slot"):
+        # Which slot the flash step chose (issue 9): a rerun after a fallback must flash it again.
+        ctx.state["flash_slot"] = data["flash_slot"]
     return data.get("done", [])
 
 
@@ -90,8 +93,10 @@ def _save(ctx: Context, done: list[str]) -> None:
     f.parent.mkdir(parents=True, exist_ok=True)
     tmp = f.with_suffix(".tmp")
     serial = ctx.state.get("serial") or ctx.state.get("bound_serial")
-    tmp.write_text(json.dumps({"done": done, "serial": serial, "version": __version__}, indent=1),
-                   encoding="utf-8")
+    data = {"done": done, "serial": serial, "version": __version__}
+    if ctx.state.get("flash_slot"):
+        data["flash_slot"] = ctx.state["flash_slot"]
+    tmp.write_text(json.dumps(data, indent=1), encoding="utf-8")
     os.replace(tmp, f)
 
 

@@ -183,3 +183,15 @@ def test_dry_run_output_is_unchanged(tmp_path):
     ctx.dry_run = True
     run_steps([Recorder("a", [])], ctx)
     assert ctx.ui.lines == ["[dry run] a"]
+
+
+def test_progress_keeps_the_flashed_slot(tmp_path):
+    # Issue 9: a rerun after a fallback has to know slot B was chosen.
+    from lhk import steps
+    ctx = Context(runner=None, ui=None, paths=Paths(tmp_path))
+    ctx.state.update(progress_id="d", serial="S1", flash_slot="b")
+    steps._save(ctx, ["flash"])
+    again = Context(runner=None, ui=None, paths=Paths(tmp_path))
+    again.state["progress_id"] = "d"
+    assert steps._load(again) == ["flash"]
+    assert again.state["flash_slot"] == "b"
