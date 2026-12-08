@@ -2,7 +2,7 @@
 
 What changed for people converting a display. Newest first.
 
-## Unreleased
+## 0.2.12 (2026-12-07)
 
 - **Displays whose two slots have different bootloaders can now be converted.** Setup used to stop at the
   flash step when a display ran from slot B and slot A had an older bootloader. It now flashes slot B, whose
