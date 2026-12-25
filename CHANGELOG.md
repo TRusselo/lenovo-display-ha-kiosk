@@ -2,7 +2,7 @@
 
 What changed for people converting a display. Newest first.
 
-## Unreleased
+## 0.2.13 (2026-12-24)
 
 - **Running setup again now adds what a newer version brings.** From the same folder, setup went by its saved
   progress and skipped steps it had finished before, even when the new version had more to install. After an
