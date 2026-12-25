@@ -4,16 +4,20 @@ What changed for people converting a display. Newest first.
 
 ## Unreleased
 
+- **Running setup again now adds what a newer version brings.** From the same folder, setup went by its saved
+  progress and skipped steps it had finished before, even when the new version had more to install. After an
+  update it now checks the microphone gain and the boot fixes on the display, and redoes them only if
+  something is missing.
 - **Amazon's wake word engine, with your own Pryon files.** `lhk setup --pryon FOLDER`, or `lhk pryond FOLDER` on a
   converted display, adds `pryond` (from lineageos-echo-kiosk-satellite) and the SELinux rules it needs, and
   copies your files to `/data/pryon`. Kiosk Satellite then offers **Amazon** as a wake word engine. Nothing of
   Amazon's is included. [Step 17](devices/amber/README.md).
-
 - **A volume bar when the volume buttons change the volume.** This display has no volume panel, so a press
   changed the volume with nothing on screen. Setup now installs a small app (`ks-volosd.apk`) that shows
   "Volume N%" for a moment whenever the volume changes. It stays quiet when Kiosk Satellite's **Volume
   buttons control the player** sends the press to the player. Run setup again to add it to a converted display.
   [Step 16](devices/amber/README.md).
+
 ## 0.2.12 (2026-12-07)
 
 - **Displays whose two slots have different bootloaders can now be converted.** Setup used to stop at the

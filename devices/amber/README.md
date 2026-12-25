@@ -370,16 +370,17 @@ locales.txt     one line per locale: the locale, then its models (en-US alexa-en
 ```
 
 What the tool does, with root:
-1. Pushes `pryond` to `/system/bin` (labelled `dumpstate_exec`, as in step 16) and `pryond.rc` to
-   `/system/etc/init`, links `/system/lib/libtvm_modelops_ww_v5_cnet.so` to `/data/pryon/lib`, and adds
-   `ro.kiosk_satellite.pryon=1` to `/system/build.prop`, which tells Kiosk Satellite the service is there.
-2. Adds SELinux rules (`assets/pryond/sepolicy.rules`) to `/sepolicy`, the policy init loads at boot. SELinux stays
+1. Adds SELinux rules (`assets/pryond/sepolicy.rules`) to `/sepolicy`, the policy init loads at boot. SELinux stays
    enforcing. The rules let init create `pryond`'s socket, let `pryond` read your files, and let Kiosk Satellite
    connect to it. The tool downloads Magisk's `libmagiskpolicy.so` (pinned in `manifest.json`) to edit the
    policy file, loads the new policy into the running kernel to check it, and only then writes it. The
    original is saved next to your backup as `<name>-sepolicy.orig`: copy it back to `/sepolicy` (after
    `adb root`, `adb remount`) to undo this.
-3. Copies your folder to `/data/pryon`, restarts the display, and checks that `pryond` runs and lists the models.
+2. Copies your folder to `/data/pryon`.
+3. Pushes `pryond` to `/system/bin` (labelled `dumpstate_exec`, as in step 16) and `pryond.rc` to
+   `/system/etc/init`, links `/system/lib/libtvm_modelops_ww_v5_cnet.so` to `/data/pryon/lib`, and adds
+   `ro.kiosk_satellite.pryon=1` to `/system/build.prop`, which tells Kiosk Satellite the service is there.
+4. Restarts the display, and checks that `pryond` runs and lists the models.
 
 **Check, after the restart:**
 - `adb shell getprop init.svc.pryond` prints `running`

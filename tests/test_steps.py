@@ -195,3 +195,51 @@ def test_progress_keeps_the_flashed_slot(tmp_path):
     again.state["progress_id"] = "d"
     assert steps._load(again) == ["flash"]
     assert again.state["flash_slot"] == "b"
+
+
+# --- a finished setup, run again (found reviewing pull requests 10 and 11) ------------------
+
+class Again(Recorder):
+    def again(self, ctx, saved_version):
+        return saved_version != "current"
+
+
+def _save_progress(ctx, version, names):
+    ctx.paths.progress.mkdir(parents=True, exist_ok=True)
+    f = ctx.paths.progress / f"{ctx.state.get('progress_id') or ctx.serial}.json"
+    f.write_text(json.dumps({"done": names, "serial": "S1", "version": version}), encoding="utf-8")
+
+
+def test_a_finished_step_that_asks_to_go_again_is_checked_on_the_display(tmp_path):
+    ran, ctx = [], make_ctx(tmp_path)
+    _save_progress(ctx, "old", ["a", "b"])
+    run_steps([Recorder("a", ran), Again("b", ran)], ctx)
+    assert ran == ["b"]
+    # Still checked first: nothing runs when the display already has it.
+    ran.clear()
+    _save_progress(ctx, "old", ["a", "b"])
+    run_steps([Recorder("a", ran), Again("b", ran, already=True)], ctx)
+    assert ran == []
+
+
+def test_a_finished_step_stays_finished_otherwise(tmp_path):
+    ran, ctx = [], make_ctx(tmp_path)
+    _save_progress(ctx, "current", ["a", "b"])
+    run_steps([Recorder("a", ran), Again("b", ran)], ctx)
+    assert ran == []
+
+
+def test_start_from_still_passes_over_earlier_steps_that_would_go_again(tmp_path):
+    ran, ctx = [], make_ctx(tmp_path)
+    _save_progress(ctx, "old", ["a", "b"])
+    run_steps([Again("a", ran), Recorder("b", ran), Recorder("c", ran)], ctx, start_from="c")
+    assert ran == ["c"]
+
+
+def test_only_steps_safe_to_repeat_go_again_after_an_update():
+    # Never the unlock, flash or wipe, nor Kiosk Satellite's settings, which people change.
+    from lhk import plan
+    ctx = Context(runner=None, ui=None, paths=Paths("x"))
+    assert [s.name for s in plan.setup_steps() if s.again(ctx, "0.0.1")] == ["mixer", "bootfix"]
+    from lhk import __version__
+    assert [s.name for s in plan.setup_steps() if s.again(ctx, __version__)] == []

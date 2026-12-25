@@ -309,7 +309,10 @@ def test_notes_and_waiting_steps_arent_the_dim_style(tty):
 def test_a_counted_job_draws_a_bar(tty):
     with UI(stdout=tty).busy("Writing the backup to the display", interval=0.01) as job:
         job.note("27 of 54: oem_a", 27, 54)
-        time.sleep(0.15)
+        # The line redraws every 0.1 s, but a busy macOS runner took longer than a fixed 0.15 s sleep.
+        end = time.monotonic() + 10
+        while not ("█" in tty.getvalue() and "27 of 54" in tty.getvalue()) and time.monotonic() < end:
+            time.sleep(0.01)
     frame = plain(tty.getvalue()).split("\r")[-2]
     assert "█" in frame and "░" in frame and "27 of 54: oem_a" in frame
 

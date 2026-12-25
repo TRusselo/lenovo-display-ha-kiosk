@@ -10,6 +10,7 @@ import tempfile
 import time
 from pathlib import Path
 
+from lhk import __version__
 from lhk.downloads import _repo_file, fetch
 from lhk.identity import check_adb_identity
 from lhk.mixer import is_patched, patch_mixer
@@ -430,6 +431,9 @@ def _verify_pushed(ctx, expected: str) -> None:
 class MixerStep(Step):
     name = "mixer"
     title = "Raise the microphone gain"
+
+    def again(self, ctx, saved_version) -> bool:
+        return saved_version != __version__     # 0.2.8 changed which file has the gain
 
     def done(self, ctx) -> bool:
         current = shell(ctx, "cat", MIXER_PATH, check=False)

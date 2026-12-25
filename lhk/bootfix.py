@@ -11,7 +11,7 @@ from __future__ import annotations
 import time
 from pathlib import Path
 
-from lhk import doc
+from lhk import __version__, doc
 from lhk.downloads import _repo_file
 from lhk.steps import Step
 from lhk.system import adb, ensure_root_rw, reboot_and_wait, shell, wait_booted
@@ -126,6 +126,9 @@ def _lf_copy(ctx, src: Path) -> Path:
 class BootFixStep(Step):
     name = "bootfix"
     title = "Install the light sensor and volume button fixes"
+
+    def again(self, ctx, saved_version) -> bool:
+        return saved_version != __version__     # a newer lhk may bring more fixes (the volume bar did)
 
     def done(self, ctx) -> bool:
         listing = shell(ctx, "ls", *[remote for _, remote, _, _ in FILES], OLD_AMP_TOOL, check=False)

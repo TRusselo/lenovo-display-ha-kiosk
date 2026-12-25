@@ -130,3 +130,59 @@ def test_setup_without_pryon_only_says_how_to_add_it(tmp_path):
 def test_cli_refuses_a_bad_pryon_folder(tmp_path, capsys):
     assert cli.main(["setup", "--pryon", str(tmp_path), "--workdir", str(tmp_path)]) == 2
     assert "libpryon.so" in capsys.readouterr().err
+
+
+def _run_finished(ctx, names=("pryond",)):
+    """setup, on a display whose saved progress says these steps are done."""
+    from lhk import __version__
+    from lhk.steps import run_steps
+    f = ctx.paths.progress / "d.json"
+    if not f.exists():
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text(json.dumps({"done": list(names), "serial": "S1", "version": __version__}))
+    run_steps([pryond.PryondStep()], ctx)
+
+
+def test_setup_with_pryon_adds_it_to_a_display_setup_finished_without_it(tmp_path):
+    # It said every step was done, and left the folder unused.
+    ctx, runner = make(tmp_path)
+    ctx.state["pryon_dir"] = pryon_folder(tmp_path)
+    _run_finished(ctx)
+    assert any(c.endswith("> /sepolicy") for c in shells(runner))
+
+
+def test_repeating_setup_with_pryon_doesnt_add_it_twice(tmp_path):
+    ctx, runner = make(tmp_path)
+    ctx.state["pryon_dir"] = pryon_folder(tmp_path)
+    _run_finished(ctx)
+    again, runner = make(tmp_path)
+    again.state["pryon_dir"] = tmp_path / "pryon"
+    _run_finished(again)
+    assert runner.calls == []
+    assert any("lhk pryond" in l for l in again.ui.lines)      # how to copy changed files
+
+
+def test_a_refused_policy_leaves_nothing_installed(tmp_path):
+    # Kiosk Satellite offers the engine when the property is set, so a failed install must not set it.
+    ctx, runner = make(tmp_path)
+    runner.responses[S + ("/data/local/tmp/magiskpolicy", "--load", "/data/local/tmp/sepolicy.new")] = \
+        Result(0, "Cannot apply policy\n")
+    with pytest.raises(pryond.PryondFailed):
+        pryond.add(ctx, pryon_folder(tmp_path))
+    assert not [c for c in runner.calls if c[3] == "push" and c[5].startswith("/system/")]
+    assert not [c for c in shells(runner) if "/system/lib" in c or "build.prop" in c]
+    assert any(c.startswith("rm -f /data/local/tmp/magiskpolicy") for c in shells(runner))
+
+
+def test_the_engine_is_offered_only_after_everything_is_copied(tmp_path):
+    ctx, runner = make(tmp_path)
+    pryond.add(ctx, pryon_folder(tmp_path))
+    flat = [" ".join(map(str, c[3:])) for c in runner.calls]
+    prop = next(i for i, c in enumerate(flat) if "build.prop" in c)
+    assert prop > max(i for i, c in enumerate(flat) if c.startswith("push "))
+
+
+def test_the_packaged_program_carries_pryonds_licences():
+    spec = (Path(__file__).parent.parent / "lhk.spec").read_text(encoding="utf-8")
+    for name in ("LICENSE-pryond", "LICENSE-jsoncpp"):
+        assert f'("assets/pryond/{name}", "assets/pryond")' in spec

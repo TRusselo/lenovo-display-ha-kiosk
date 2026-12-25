@@ -12,6 +12,8 @@ datas = [
     ("assets/pryond/pryond", "assets/pryond"),
     ("assets/pryond/pryond.rc", "assets/pryond"),
     ("assets/pryond/sepolicy.rules", "assets/pryond"),
+    ("assets/pryond/LICENSE-pryond", "assets/pryond"),
+    ("assets/pryond/LICENSE-jsoncpp", "assets/pryond"),
     ("assets/tzdata", "assets/tzdata"),
     ("assets/linux", "assets/linux"),
     ("assets/degoogle.txt", "assets"),

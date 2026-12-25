@@ -64,6 +64,12 @@ class Step:
         """True when the device already has this step's result."""
         return False
 
+    def again(self, ctx: Context, saved_version: str | None) -> bool:
+        """True when a step that saved progress calls finished needs another look: a newer lhk may
+        install more (saved_version wrote the progress), or this run asks for something the last
+        one didn't. done() still decides whether it runs."""
+        return False
+
     def run(self, ctx: Context) -> None:
         raise NotImplementedError
 
@@ -85,6 +91,9 @@ def _load(ctx: Context) -> list[str]:
     if data.get("flash_slot"):
         # Which slot the flash step chose (issue 9): a rerun after a fallback must flash it again.
         ctx.state["flash_slot"] = data["flash_slot"]
+    if data.get("pryon_added"):
+        ctx.state["pryon_added"] = True
+    ctx.state["progress_version"] = data.get("version")
     return data.get("done", [])
 
 
@@ -96,6 +105,8 @@ def _save(ctx: Context, done: list[str]) -> None:
     data = {"done": done, "serial": serial, "version": __version__}
     if ctx.state.get("flash_slot"):
         data["flash_slot"] = ctx.state["flash_slot"]
+    if ctx.state.get("pryon_added"):
+        data["pryon_added"] = True      # so repeating setup --pryon doesn't add it every time
     tmp.write_text(json.dumps(data, indent=1), encoding="utf-8")
     os.replace(tmp, f)
 
@@ -106,6 +117,8 @@ def run_steps(steps: list[Step], ctx: Context, *, start_from: str | None = None,
     if start_from is not None and start_from not in names:
         raise ValueError(f"no step named {start_from!r}; steps are: {', '.join(names)}")
     done = [] if restart else _load(ctx)
+    repeat = {s.name for s in steps if s.name in done and s.again(ctx, ctx.state.get("progress_version"))}
+    done = [n for n in done if n not in repeat]
     if start_from is not None:
         for name in names[:names.index(start_from)]:
             if name not in done:

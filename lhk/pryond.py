@@ -97,6 +97,13 @@ def _patch_policy(ctx) -> None:
         ctx.ui.keep(f"The display's original SELinux policy is saved as {original}. Keep it: copying it back "
                     "to /sepolicy undoes what this step changed there.")
     mp, rules, new = f"{TMP}/magiskpolicy", f"{TMP}/pryond-sepolicy.rules", f"{TMP}/sepolicy.new"
+    try:
+        _apply_policy(ctx, tool, original, mp, rules, new)
+    finally:
+        shell(ctx, "rm", "-f", mp, rules, new, check=False)
+
+
+def _apply_policy(ctx, tool: Path, original: Path, mp: str, rules: str, new: str) -> None:
     adb(ctx, "push", str(tool), mp)
     adb(ctx, "push", str(_lf(ctx, RULES)), rules)
     shell(ctx, "chmod", "755", mp)
@@ -116,7 +123,6 @@ def _patch_policy(ctx) -> None:
     if shell(ctx, "cmp", "/sepolicy", new, check=False).strip():
         raise PryondFailed("/sepolicy doesn't match the patched policy after writing it. Restore the saved "
                            f"original ({original}) before restarting the display.")
-    shell(ctx, "rm", "-f", mp, rules, new)
 
 
 def _install_files(ctx) -> None:
@@ -173,12 +179,14 @@ def add(ctx, folder: Path) -> None:
     ensure_root_rw(ctx)
     if not shell(ctx, "ls", "/sepolicy", check=False).strip() == "/sepolicy":
         raise PryondFailed("/sepolicy isn't on this display, so the SELinux rules can't be added.")
-    _install_files(ctx)
+    # The policy first: it's what can fail. Then the property, last of the files, so a failed install
+    # never leaves Kiosk Satellite offering an engine that isn't there.
     if shell(ctx, "cat", POLICY_MARK, check=False).strip() != rules_sha():
         with ctx.ui.busy("Adding the SELinux rules for pryond"):
             _patch_policy(ctx)
     with ctx.ui.busy("Copying the Pryon files to the display"):
         _install_user_files(ctx, folder)
+        _install_files(ctx)
     ctx.ui.say("Restarting the display to start pryond. This takes about a minute.")
     reboot_and_wait(ctx, why="the display to restart with pryond")
     ensure_root_rw(ctx)
@@ -198,6 +206,14 @@ class PryondStep(Step):
     name = "pryond"
     title = "Add Amazon's wake word engine (optional)"
 
+    def again(self, ctx, saved_version) -> bool:
+        """Setup finished without a Pryon folder, and this run names one."""
+        folder = ctx.state.get("pryon_dir")
+        if folder and ctx.state.get("pryon_added"):
+            ctx.ui.say(f"Amazon's wake word engine is already added. To copy changed Pryon files: lhk pryond {folder}")
+            return False
+        return bool(folder)
+
     def run(self, ctx) -> None:
         folder = ctx.state.get("pryon_dir")
         if not folder:
@@ -205,3 +221,4 @@ class PryondStep(Step):
                        "To add it later: lhk pryond FOLDER. " + doc("devices/amber/README.md", "step 17"))
             return
         add(ctx, Path(folder))
+        ctx.state["pryon_added"] = True
