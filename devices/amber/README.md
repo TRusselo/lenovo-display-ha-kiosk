@@ -336,8 +336,15 @@ adb shell chmod 644 /system/framework/ks-volkeys.jar /system/etc/init/ks-boot-fi
 adb shell chcon u:object_r:dumpstate_exec:s0 /system/bin/ks-boot-fix.sh /system/bin/ks-volume-keys.sh
 adb shell restorecon /system/framework/ks-volkeys.jar /system/etc/init/ks-boot-fix.rc
 adb shell rm -f /system/bin/ks-amp-tune   # only there if the display was set up with 0.2.9
+adb install -r assets/bootfix/volosd/ks-volosd.apk
+adb shell appops set ks.volosd SYSTEM_ALERT_WINDOW allow
+adb shell am start-foreground-service -n ks.volosd/.VolumeOsdService
 adb reboot
 ```
+
+The last three lines install the volume bar, a small app that shows "Volume N%" on screen when the volume changes
+(this display has no volume panel of its own). Starting it once lets it start itself on every boot. Its source and
+how to rebuild it are in [assets/bootfix/volosd](../../assets/bootfix/volosd/README.md).
 
 **Never edit `/init.rc`**; this uses its own file in `/system/etc/init`.
 

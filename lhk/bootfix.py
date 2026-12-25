@@ -1,4 +1,5 @@
-"""Boot fixes: light sensor after boot, and the hardware volume buttons.
+"""Boot fixes: light sensor after boot, and the hardware volume buttons (with the volume bar
+that shows when they change the volume).
 
 Installed as a separate init file in /system/etc/init, which init loads on
 its own. /init.rc is never touched: editing it soft-bricked a display. The
@@ -26,6 +27,11 @@ FILES = [
 # 0.2.9's speaker tuning tool. The assistant's voice sounded bad with it, so it's gone; setup removes it
 # from a display set up with 0.2.9, and Lenovo's own tuning comes back with the next restart.
 OLD_AMP_TOOL = "/system/bin/ks-amp-tune"
+# The volume bar (assets/bootfix/volosd): this display's SystemUI has no volume panel, so the buttons
+# changed the volume with nothing on screen. A normal app, started once so it gets boot broadcasts.
+OSD_APK = "assets/bootfix/volosd/ks-volosd.apk"
+OSD_PKG = "ks.volosd"
+OSD_SERVICE = OSD_PKG + "/.VolumeOsdService"
 
 
 class BootFixFailed(Exception):
@@ -49,6 +55,10 @@ def _volume_problems(ctx) -> list[str]:
     ps = shell(ctx, "ps", "-A", "-o", "LABEL,ARGS", check=False)
     if not any("ks.VolKeys" in l and "u:r:dumpstate:s0" in l for l in ps.splitlines()):
         problems.append("the volume button helper isn't running in the expected security domain")
+    if "ServiceRecord" not in shell(ctx, "dumpsys", "activity", "services", OSD_PKG, check=False):
+        problems.append("the volume bar isn't running")
+    elif "allow" not in shell(ctx, "appops", "get", OSD_PKG, "SYSTEM_ALERT_WINDOW", check=False):
+        problems.append("the volume bar may not draw over other apps")
     return problems
 
 
@@ -123,6 +133,8 @@ class BootFixStep(Step):
         present = {line.strip() for line in listing.splitlines()}
         if not all(remote in present for _, remote, _, _ in FILES) or OLD_AMP_TOOL in present:
             return False
+        if f"package:{OSD_PKG}" not in shell(ctx, "pm", "list", "packages", OSD_PKG, check=False).split():
+            return False
         with ctx.ui.busy("Checking the light sensor and volume button fixes, please wait (up to 90 seconds)"):
             return verify(ctx, wait=90) == []   # just after a restart the helpers take a while
 
@@ -139,6 +151,10 @@ class BootFixStep(Step):
                 shell(ctx, "chcon", label, remote)
             else:
                 shell(ctx, "restorecon", remote)
+        adb(ctx, "install", "-r", str(_repo_file(OSD_APK)), timeout=300)
+        shell(ctx, "appops", "set", OSD_PKG, "SYSTEM_ALERT_WINDOW", "allow")
+        # Starting it once takes the app out of the stopped state, which otherwise blocks its boot broadcast.
+        shell(ctx, "am", "start-foreground-service", "-n", OSD_SERVICE)
         ctx.ui.say("Restarting the display to check the boot fixes. This takes about a minute.")
         reboot_and_wait(ctx, why="the display to restart with the boot fixes")
         ensure_root_rw(ctx)
