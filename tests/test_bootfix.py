@@ -31,6 +31,11 @@ def healthy_runner():
         ("-s", "S1", "shell", "getprop", "init.svc.ks_volume_keys"): Result(0, "running\n"),
         ("-s", "S1", "shell", "getprop", "sys.boot_completed"): Result(0, "1\n"),
         ("-s", "S1", "shell", "ps", "-A", "-o", "LABEL,ARGS"): Result(0, PS_OK),
+        ("-s", "S1", "shell", "dumpsys", "activity", "services", "ks.volosd"): Result(
+            0, "ACTIVITY MANAGER SERVICES\n  * ServiceRecord{1 u0 ks.volosd/.VolumeOsdService}\n"),
+        ("-s", "S1", "shell", "appops", "get", "ks.volosd", "SYSTEM_ALERT_WINDOW"): Result(
+            0, "SYSTEM_ALERT_WINDOW: allow\n"),
+        ("-s", "S1", "shell", "pm", "list", "packages", "ks.volosd"): Result(0, "package:ks.volosd\n"),
         ("-s", "S1", "shell", "dumpsys", "sensorservice"): Result(0, SENSORS_OK),
         ("-s", "S1", "shell", "dumpsys", "input"): Result(0, "Window #1 HomeAlias\n"),
         ("-s", "S1", "shell", "cmd", "package", "resolve-activity"): Result(
@@ -68,6 +73,31 @@ def test_bootfix_push_and_labels_exact(tmp_path, monkeypatch):
     assert ["restorecon", "/system/framework/ks-volkeys.jar"] in shells
     assert ["restorecon", "/system/etc/init/ks-boot-fix.rc"] in shells
     assert rebooted == [True]
+
+
+def test_bootfix_installs_and_starts_the_volume_bar_before_restarting(tmp_path):
+    runner = healthy_runner()
+    bootfix.BootFixStep().run(make_ctx(tmp_path, runner))
+    calls = [c[3:] for c in runner.calls]
+    install = next(i for i, c in enumerate(calls) if c[0] == "install")
+    assert calls[install][:2] == ["install", "-r"] and calls[install][2].endswith("ks-volosd.apk")
+    assert ["appops", "set", "ks.volosd", "SYSTEM_ALERT_WINDOW", "allow"] in [c[1:] for c in calls]
+    # Started once so the stopped state doesn't block its boot broadcast.
+    assert ["am", "start-foreground-service", "-n", "ks.volosd/.VolumeOsdService"] in [c[1:] for c in calls]
+
+
+def test_verify_reports_volume_bar_not_running(tmp_path):
+    runner = healthy_runner()
+    runner.responses[("-s", "S1", "shell", "dumpsys", "activity", "services", "ks.volosd")] = Result(
+        0, "(nothing)\n")
+    assert any("volume bar" in p for p in bootfix.verify(make_ctx(tmp_path, runner), wait=0))
+
+
+def test_a_display_without_the_volume_bar_isnt_done(tmp_path, monkeypatch):
+    runner = healthy_runner()
+    runner.responses[("-s", "S1", "shell", "ls")] = Result(0, "\n".join(r for _, r, _, _ in bootfix.FILES))
+    runner.responses[("-s", "S1", "shell", "pm", "list", "packages", "ks.volosd")] = Result(0, "")
+    assert not bootfix.BootFixStep().done(make_ctx(tmp_path, runner))
 
 
 def test_bootfix_never_touches_init_rc(tmp_path):
@@ -185,7 +215,8 @@ def test_done_gives_the_helpers_time_to_start_after_a_restart(tmp_path, monkeypa
     # The fixed-address step restarts the display just before; with no wait the helpers weren't up yet, and
     # the step ran again, restart and button presses included (e2e, 2026-11-24).
     listing = "\n".join(remote for _, remote, _, _ in bootfix.FILES)
-    runner = FakeRunner({("-s", "S1", "shell", "ls"): Result(0, listing)})
+    runner = FakeRunner({("-s", "S1", "shell", "ls"): Result(0, listing),
+                         ("-s", "S1", "shell", "pm", "list", "packages", "ks.volosd"): Result(0, "package:ks.volosd\n")})
     waits = []
     monkeypatch.setattr(bootfix, "verify", lambda ctx, wait=90: waits.append(wait) or [])
     assert bootfix.BootFixStep().done(make_ctx(tmp_path, runner))
@@ -208,7 +239,8 @@ def test_done_sees_missing_files_in_ls_errors_and_doesnt_wait(tmp_path, monkeypa
 
 def test_the_wait_in_done_says_so_on_screen(tmp_path, monkeypatch):
     # Up to 90 s with nothing on screen looked hung (e2e, 2026-11-23).
-    runner = FakeRunner({("-s", "S1", "shell", "ls"): Result(0, "\n".join(r for _, r, _, _ in bootfix.FILES))})
+    runner = FakeRunner({("-s", "S1", "shell", "ls"): Result(0, "\n".join(r for _, r, _, _ in bootfix.FILES)),
+                         ("-s", "S1", "shell", "pm", "list", "packages", "ks.volosd"): Result(0, "package:ks.volosd\n")})
     monkeypatch.setattr(bootfix, "verify", lambda ctx, wait=90: [])
     ctx = make_ctx(tmp_path, runner)
     bootfix.BootFixStep().done(ctx)
