@@ -9,6 +9,11 @@ What changed for people converting a display. Newest first.
   copies your files to `/data/pryon`. Kiosk Satellite then offers **Amazon** as a wake word engine. Nothing of
   Amazon's is included. [Step 17](devices/amber/README.md).
 
+- **A volume bar when the volume buttons change the volume.** This display has no volume panel, so a press
+  changed the volume with nothing on screen. Setup now installs a small app (`ks-volosd.apk`) that shows
+  "Volume N%" for a moment whenever the volume changes. It stays quiet when Kiosk Satellite's **Volume
+  buttons control the player** sends the press to the player. Run setup again to add it to a converted display.
+  [Step 16](devices/amber/README.md).
 ## 0.2.12 (2026-12-07)
 
 - **Displays whose two slots have different bootloaders can now be converted.** Setup used to stop at the
