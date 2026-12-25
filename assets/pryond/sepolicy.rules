@@ -1,0 +1,15 @@
+# init creates the socket for pryond, which runs in dumpstate (dumpstate_exec)
+allow init socket_device sock_file { create setattr unlink getattr write }
+allow init dumpstate unix_stream_socket *
+allow init dumpstate sock_file *
+# pryond itself
+allow dumpstate dumpstate unix_stream_socket *
+allow dumpstate socket_device sock_file *
+allow dumpstate system_data_file { file dir lnk_file } *
+allow dumpstate system_file file { execute_no_trans map }
+# Kiosk Satellite (untrusted_app, with categories) connects to it
+allow untrusted_app dumpstate unix_stream_socket connectto
+allow untrusted_app socket_device sock_file { write getattr read }
+allow untrusted_app socket_device dir search
+allow untrusted_app default_prop file { read open getattr map }
+typeattribute socket_device mlstrustedobject

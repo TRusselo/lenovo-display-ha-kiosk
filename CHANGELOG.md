@@ -2,6 +2,13 @@
 
 What changed for people converting a display. Newest first.
 
+## Unreleased
+
+- **Amazon's wake word engine, with your own Pryon files.** `lhk setup --pryon FOLDER`, or `lhk pryond FOLDER` on a
+  converted display, adds `pryond` (from lineageos-echo-kiosk-satellite) and the SELinux rules it needs, and
+  copies your files to `/data/pryon`. Kiosk Satellite then offers **Amazon** as a wake word engine. Nothing of
+  Amazon's is included. [Step 17](devices/amber/README.md).
+
 ## 0.2.12 (2026-12-07)
 
 - **Displays whose two slots have different bootloaders can now be converted.** Setup used to stop at the

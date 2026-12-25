@@ -1,7 +1,7 @@
 """The setup, in order. Each step skips itself when its work is already done."""
 from __future__ import annotations
 
-from lhk import backup, bootfix, doc, kiosk, plugin, system, tzdata, wifi
+from lhk import backup, bootfix, doc, kiosk, plugin, pryond, system, tzdata, wifi
 from lhk.downloads import fetch, load_manifest, platform_entry, require_free_space
 from lhk.edl import Edl
 from lhk.flash import FlashStep
@@ -35,6 +35,8 @@ class DownloadsStep(Step):
         for id_ in ("oimk-userdebug-frw", "avb-unlock", "firehose", "edl",
                     platform_entry("uv", manifest, platform_arch())):
             fetch(id_, ctx)
+        if ctx.state.get("pryon_dir"):
+            fetch("magisk", ctx)                # its policy tool, for the pryond step
         if ctx.state.get("force_model"):
             fetch("simple-keyboard", ctx)       # untested models may have no keyboard (KeyboardStep)
             fetch("adb-join-wifi", ctx)         # or join Wi-Fi from the computer (OpenThingsSettingsStep)
@@ -118,5 +120,5 @@ def setup_steps() -> list[Step]:
         system.RootStep(), tzdata.TzdataStep(), system.KeyboardStep(),
         system.OpenThingsSettingsStep(), wifi.FixedAddressStep(),
         system.DegoogleStep(), system.MixerStep(), kiosk.InstallStep(), kiosk.GrantsStep(),
-        kiosk.SettingsStep(), bootfix.BootFixStep(), plugin.PluginStep(), VerifyStep(),
+        kiosk.SettingsStep(), bootfix.BootFixStep(), pryond.PryondStep(), plugin.PluginStep(), VerifyStep(),
     ]

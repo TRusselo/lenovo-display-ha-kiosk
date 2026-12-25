@@ -346,7 +346,42 @@ adb reboot
 - `adb shell dumpsys sensorservice | grep kiosk_satellite.LightSensor` finds a line
 - pressing volume up changes the volume
 
-## 17. `casting-helper`: Casting Helper (optional)
+## 17. `pryond`: Amazon's wake word engine (optional)
+
+Kiosk Satellite can listen for the wake word with Amazon's own engine (Pryon), the one Echo devices use. This
+repository ships none of Amazon's files: you supply your own copy, and setup only adds the service that runs it,
+`pryond` (from [lineageos-echo-kiosk-satellite](https://github.com/jxlarrea/lineageos-echo-kiosk-satellite/tree/main/common/pryond)).
+The step runs only when you name the folder: `lhk setup --pryon FOLDER`, or later on a converted display
+`lhk pryond FOLDER`. Without it, setup says how to add it later and goes on.
+
+The folder has the layout the Echo images use:
+
+```
+lib/            Pryon's libraries (32-bit ARM), including libpryon.so
+models/<name>/  one folder per model, each with its pryon.manifest
+locales.txt     one line per locale: the locale, then its models (en-US alexa-en-US echo-en-US)
+```
+
+What the tool does, with root:
+1. Pushes `pryond` to `/system/bin` (labelled `dumpstate_exec`, as in step 16) and `pryond.rc` to
+   `/system/etc/init`, links `/system/lib/libtvm_modelops_ww_v5_cnet.so` to `/data/pryon/lib`, and adds
+   `ro.kiosk_satellite.pryon=1` to `/system/build.prop`, which tells Kiosk Satellite the service is there.
+2. Adds SELinux rules (`assets/pryond/sepolicy.rules`) to `/sepolicy`, the policy init loads at boot. SELinux stays
+   enforcing. The rules let init create `pryond`'s socket, let `pryond` read your files, and let Kiosk Satellite
+   connect to it. The tool downloads Magisk's `libmagiskpolicy.so` (pinned in `manifest.json`) to edit the
+   policy file, loads the new policy into the running kernel to check it, and only then writes it. The
+   original is saved next to your backup as `<name>-sepolicy.orig`: copy it back to `/sepolicy` (after
+   `adb root`, `adb remount`) to undo this.
+3. Copies your folder to `/data/pryon`, restarts the display, and checks that `pryond` runs and lists the models.
+
+**Check, after the restart:**
+- `adb shell getprop init.svc.pryond` prints `running`
+- `adb shell pryond status` prints one JSON line with `"available":true`. `missing` names libraries it can't
+  read and `skipped` the models it can't use.
+- Kiosk Satellite's Wake word engine offers **Amazon**. It reads the models when it starts, so restart the
+  display after you change `/data/pryon`.
+
+## 18. `casting-helper`: Casting Helper (optional)
 
 Casting Helper is a Kiosk Satellite plugin: cast video and music to the
 display from phones and computers. Setup downloads the newest release with the other tools, from
@@ -360,7 +395,7 @@ two startups cut short in a row. It's installed through Kiosk Satellite's remote
 `setPluginsEnabled`, `installPlugin` (trusted) and `enablePlugin`. By hand: in Kiosk Satellite, Plugin
 Manager, Install from ZIP.
 
-## 18. `verify`: final check
+## 19. `verify`: final check
 
 - Everything from steps 5 and 14 still holds.
 - Kiosk Satellite shows your dashboard.

@@ -6,7 +6,7 @@ import json
 import sys
 from pathlib import Path
 
-from lhk import __version__, backup, log, plan, relock
+from lhk import __version__, backup, log, plan, pryond, relock
 from lhk.downloads import fetch
 from lhk.edl import Edl
 from lhk.modes import Mode, wait_for_mode
@@ -32,6 +32,9 @@ def _parser() -> argparse.ArgumentParser:
     s.add_argument("--restart", action="store_true", help="forget saved progress")
     s.add_argument("--skip-backup", action="store_true", help="skip the stock backup (asks first)")
     s.add_argument("--force-model", action="store_true", help="allow an untested model (dangerous)")
+    s.add_argument("--pryon", dest="pryon_dir", type=Path, metavar="FOLDER",
+                   help="your own copy of Pryon's files (lib/, models/, locales.txt): adds Amazon's wake "
+                        "word engine")
 
     r = sub.add_parser("restore", help="put a stock backup back on the display it came from")
     common(r)
@@ -43,6 +46,12 @@ def _parser() -> argparse.ArgumentParser:
     w = sub.add_parser("wifi", help="change a converted display's Wi-Fi, or give it a fixed address")
     common(w)
     w.add_argument("--force-model", action="store_true", help="allow an untested model (dangerous)")
+
+    py = sub.add_parser("pryond", help="add Amazon's wake word engine to a converted display")
+    common(py)
+    py.add_argument("pryon_dir", type=Path, metavar="FOLDER",
+                    help="your own copy of Pryon's files: lib/, models/ and locales.txt")
+    py.add_argument("--force-model", action="store_true", help="allow an untested model (dangerous)")
 
     st = sub.add_parser("status", help="show which setup steps are done")
     common(st)
@@ -134,6 +143,12 @@ def _setup(args) -> int:
     ctx.dry_run = args.dry_run
     ctx.state["skip_backup"] = args.skip_backup
     ctx.state["force_model"] = args.force_model
+    ctx.state["pryon_dir"] = args.pryon_dir
+    if args.pryon_dir is not None:
+        problems = pryond.check_folder(args.pryon_dir)
+        if problems:
+            print("Can't use the --pryon folder: " + "; ".join(problems), file=sys.stderr)
+            return 2
     fresh = args.restart or not (ctx.paths.progress / f"{ctx.state.get('progress_id')}.json").exists()
     if fresh and not args.dry_run and args.start_from is None:
         ctx.ui.intro("Setup takes 20 to 30 minutes and needs 12 GB free: about 1 GB of downloads the first "
@@ -159,6 +174,33 @@ def _wifi(args) -> int:
         _stop_adb(ctx)
 
 
+def _pryond(args) -> int:
+    from lhk.identity import check_adb_identity
+    from lhk.system import SetupFailed, serial, wait_booted
+    from lhk.wifi import _wait_for_display
+    problems = pryond.check_folder(args.pryon_dir)
+    if problems:
+        print("Can't use that folder: " + "; ".join(problems), file=sys.stderr)
+        return 2
+    ctx = _context(args)
+    ctx.state["force_model"] = getattr(args, "force_model", False)
+    ctx.ui.title("Add Amazon's wake word engine")
+    ctx.ui.say("This adds pryond and a few SELinux rules to a display lhk setup converted, and copies your "
+               "Pryon files to it. The display restarts once.")
+    try:
+        fetch(f"platform-tools-{platform_id()}", ctx)
+        ctx.state["tools"] = Tools.locate(ctx.paths.cache)
+        fetch("magisk", ctx)
+        _wait_for_display(ctx)
+        wait_booted(ctx, why="the display to start")
+        if not check_adb_identity(ctx, serial(ctx)).is_target_build:
+            raise SetupFailed("This display isn't converted (lhk setup hasn't run on it). Nothing changed.")
+        pryond.add(ctx, args.pryon_dir)
+        return 0
+    finally:
+        _stop_adb(ctx)
+
+
 def _stop_adb(ctx) -> None:
     """adb leaves a server running, which on Windows keeps the lhk folder from being
     deleted (GitHub issue 5)."""
@@ -174,7 +216,7 @@ def main(argv=None) -> int:
     args = _parser().parse_args(argv)
     try:
         return {"setup": _setup, "restore": _restore, "lock": _lock, "wifi": _wifi,
-                "status": _status}[args.command](args)
+                "pryond": _pryond, "status": _status}[args.command](args)
     except KeyboardInterrupt:
         print("\nStopped. Run the same command again to continue where you left off.", file=sys.stderr)
         return 130
