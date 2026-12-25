@@ -166,5 +166,7 @@ def test_no_restart_follows_the_install_in_setup():
     from lhk import plan
     names = [s.name for s in plan.setup_steps()]
     assert names.index("casting-helper") > names.index("kiosk-settings")
-    assert names.index("casting-helper") == names.index("bootfix") + 1
+    # pryond restarts the display too, so it goes before the install, with the boot fixes
+    assert names.index("pryond") == names.index("bootfix") + 1
+    assert names.index("casting-helper") == names.index("pryond") + 1
     assert names[-1] == "verify"

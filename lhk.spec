@@ -9,6 +9,9 @@ from PyInstaller.utils.hooks import collect_dynamic_libs
 datas = [
     ("manifest.json", "."),
     ("assets/bootfix", "assets/bootfix"),
+    ("assets/pryond/pryond", "assets/pryond"),
+    ("assets/pryond/pryond.rc", "assets/pryond"),
+    ("assets/pryond/sepolicy.rules", "assets/pryond"),
     ("assets/tzdata", "assets/tzdata"),
     ("assets/linux", "assets/linux"),
     ("assets/degoogle.txt", "assets"),
