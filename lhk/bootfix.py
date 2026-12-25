@@ -1,5 +1,5 @@
 """Boot fixes: light sensor after boot, and the hardware volume buttons (with the volume bar
-that shows when they change the volume).
+that shows when they change the volume). Also turns off 802.11k, which can freeze the display.
 
 Installed as a separate init file in /system/etc/init, which init loads on
 its own. /init.rc is never touched: editing it soft-bricked a display. The
@@ -8,6 +8,8 @@ dumpstate domain (init may not switch to su).
 """
 from __future__ import annotations
 
+import re
+import tempfile
 import time
 from pathlib import Path
 
@@ -32,6 +34,11 @@ OLD_AMP_TOOL = "/system/bin/ks-amp-tune"
 OSD_APK = "assets/bootfix/volosd/ks-volosd.apk"
 OSD_PKG = "ks.volosd"
 OSD_SERVICE = OSD_PKG + "/.VolumeOsdService"
+# With 802.11k on, an access point can ask the display which others it hears. A request for every channel
+# froze a 10" display inside the Wi-Fi driver, and turning it off fixed it (GitHub issue 5). It mostly helps
+# devices that move between access points. The driver reads this file when it loads, so it takes a restart.
+WIFI_CONFIG = "/system/etc/firmware/wlan/qca_cld/WCNSS_qcom_cfg.ini"
+_RRM_ON = re.compile(r"^gRrmEnable=1[ \t]*$", re.M)
 
 
 class BootFixFailed(Exception):
@@ -123,6 +130,27 @@ def _lf_copy(ctx, src: Path) -> Path:
     return out
 
 
+def _wifi_config(ctx) -> str:
+    return shell(ctx, "cat", WIFI_CONFIG, check=False).replace("\r\n", "\n")
+
+
+def _turn_off_80211k(ctx) -> None:
+    current = _wifi_config(ctx)
+    if not _RRM_ON.search(current):
+        return                          # already off, or this system has no such setting
+    if "\ufffd" in current:
+        raise BootFixFailed("The Wi-Fi config file has bytes this tool can't read safely; not changing it.")
+    wanted = _RRM_ON.sub("gRrmEnable=0", current)
+    with tempfile.TemporaryDirectory() as tmp:
+        f = Path(tmp) / "wifi.ini"
+        f.write_bytes(wanted.encode("utf-8"))
+        adb(ctx, "push", str(f), WIFI_CONFIG)
+    shell(ctx, "chmod", "644", WIFI_CONFIG)
+    shell(ctx, "restorecon", WIFI_CONFIG)
+    if _wifi_config(ctx) != wanted:
+        raise BootFixFailed("The Wi-Fi config file on the display doesn't match what was written.")
+
+
 class BootFixStep(Step):
     name = "bootfix"
     title = "Install the light sensor and volume button fixes"
@@ -137,6 +165,8 @@ class BootFixStep(Step):
         if not all(remote in present for _, remote, _, _ in FILES) or OLD_AMP_TOOL in present:
             return False
         if f"package:{OSD_PKG}" not in shell(ctx, "pm", "list", "packages", OSD_PKG, check=False).split():
+            return False
+        if _RRM_ON.search(_wifi_config(ctx)):
             return False
         with ctx.ui.busy("Checking the light sensor and volume button fixes, please wait (up to 90 seconds)"):
             return verify(ctx, wait=90) == []   # just after a restart the helpers take a while
@@ -158,6 +188,7 @@ class BootFixStep(Step):
         shell(ctx, "appops", "set", OSD_PKG, "SYSTEM_ALERT_WINDOW", "allow")
         # Starting it once takes the app out of the stopped state, which otherwise blocks its boot broadcast.
         shell(ctx, "am", "start-foreground-service", "-n", OSD_SERVICE)
+        _turn_off_80211k(ctx)
         ctx.ui.say("Restarting the display to check the boot fixes. This takes about a minute.")
         reboot_and_wait(ctx, why="the display to restart with the boot fixes")
         ensure_root_rw(ctx)

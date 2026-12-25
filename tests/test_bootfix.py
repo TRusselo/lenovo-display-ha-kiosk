@@ -18,6 +18,11 @@ PS_OK = "  1843 u:r:dumpstate:s0               app_process /system/bin ks.VolKey
 SENSORS_OK = "15:05:55 + 0x00000002 pid= 1930 uid=10036 package=me.jxl.kiosk_satellite.LightSensor$attach$l$1\n"
 
 
+WIFI_STOCK = "# 802.11K support\ngRrmEnable=1\ngRrmOperChanMax=4\nEND\n# after\n"
+WIFI_FIXED = WIFI_STOCK.replace("gRrmEnable=1", "gRrmEnable=0")
+WIFI_CAT = ("-s", "S1", "shell", "cat", "/system/etc/firmware/wlan/qca_cld/WCNSS_qcom_cfg.ini")
+
+
 def make_ctx(tmp_path, runner):
     jar = tmp_path / "ks-volkeys.jar"
     jar.write_bytes(b"PK")
@@ -36,6 +41,7 @@ def healthy_runner():
         ("-s", "S1", "shell", "appops", "get", "ks.volosd", "SYSTEM_ALERT_WINDOW"): Result(
             0, "SYSTEM_ALERT_WINDOW: allow\n"),
         ("-s", "S1", "shell", "pm", "list", "packages", "ks.volosd"): Result(0, "package:ks.volosd\n"),
+        ("-s", "S1", "shell", "cat", "/system/etc/firmware/wlan/qca_cld/WCNSS_qcom_cfg.ini"): Result(0, WIFI_FIXED),
         ("-s", "S1", "shell", "dumpsys", "sensorservice"): Result(0, SENSORS_OK),
         ("-s", "S1", "shell", "dumpsys", "input"): Result(0, "Window #1 HomeAlias\n"),
         ("-s", "S1", "shell", "cmd", "package", "resolve-activity"): Result(
@@ -266,3 +272,52 @@ def test_a_display_with_0_2_9s_speaker_tool_isnt_done(tmp_path, monkeypatch):
     runner = FakeRunner({("-s", "S1", "shell", "ls"): Result(0, listing)})
     monkeypatch.setattr(bootfix, "verify", lambda ctx, wait=90: [])
     assert not bootfix.BootFixStep().done(make_ctx(tmp_path, runner))
+
+
+# --- 802.11k off: an access point's beacon report request froze a display (issue 5) ---------
+
+def _with_wifi(*contents):
+    runner = healthy_runner()
+    runner.responses[WIFI_CAT] = [c if isinstance(c, Result) else Result(0, c) for c in contents]
+    return runner
+
+
+def _wifi_pushes(runner):
+    return [c for c in runner.calls if c[3] == "push" and c[5] == WIFI_CAT[-1]]
+
+
+def test_bootfix_turns_80211k_off_before_the_restart(tmp_path, monkeypatch):
+    runner, sent, at_restart = _with_wifi(WIFI_STOCK, WIFI_FIXED), [], []
+    real = runner.run
+
+    def run(args, **kw):
+        if str(args[3]) == "push" and str(args[5]) == WIFI_CAT[-1]:
+            sent.append(Path(args[4]).read_bytes())
+        return real(args, **kw)
+    runner.run = run
+    monkeypatch.setattr(bootfix, "reboot_and_wait", lambda ctx, **kw: at_restart.append(len(sent)))
+    bootfix.BootFixStep().run(make_ctx(tmp_path, runner))
+    assert sent == [WIFI_FIXED.encode()]         # one value changed, LF kept
+    assert at_restart == [1]                     # the driver reads the file when it loads
+    calls = [c[4:] for c in runner.calls if c[3] == "shell"]
+    assert ["chmod", "644", WIFI_CAT[-1]] in calls and ["restorecon", WIFI_CAT[-1]] in calls
+
+
+def test_80211k_already_off_or_no_config_file_changes_nothing(tmp_path):
+    for content in (WIFI_FIXED, "gOther=1\nEND\n", Result(1, "cat: No such file or directory\n")):
+        runner = _with_wifi(content)
+        bootfix.BootFixStep().run(make_ctx(tmp_path, runner))
+        assert _wifi_pushes(runner) == []
+
+
+def test_a_wifi_config_that_didnt_take_stops_the_step(tmp_path):
+    with pytest.raises(bootfix.BootFixFailed, match="Wi-Fi"):
+        bootfix.BootFixStep().run(make_ctx(tmp_path, _with_wifi(WIFI_STOCK, WIFI_STOCK)))
+
+
+def test_a_display_with_80211k_on_isnt_done(tmp_path):
+    for content, done in ((WIFI_STOCK, False), (WIFI_FIXED, True)):
+        runner = _with_wifi(content)
+        runner.responses[("-s", "S1", "shell", "ls")] = Result(
+            0, "\n".join(r for _, r, _, _ in bootfix.FILES))
+        assert bootfix.BootFixStep().done(make_ctx(tmp_path, runner)) is done

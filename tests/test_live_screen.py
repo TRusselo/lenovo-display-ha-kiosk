@@ -14,7 +14,7 @@ from lhk import modes, plan, steps, system
 from lhk.runner import Result, Tools
 from lhk.steps import Context, Paths, Step, run_steps
 from lhk.ui import UI
-from tests.fakes import FakeRunner, FakeUI
+from tests.fakes import FakeRunner, FakeUI, wait_for
 
 CLEAR = "\x1b[H\x1b[2J"
 TITLES = ["Back up the stock display", "Unlock verified boot", "Flash the userdebug build"]
@@ -95,7 +95,7 @@ def test_screen_on_an_old_windows_console_stays_plain(monkeypatch):
 def test_a_job_shows_its_note_and_ends_with_its_own_summary(tty):
     with UI(stdout=tty).busy("Backing up the display", interval=0.01) as job:
         job.note("12 of 55: system_a")
-        time.sleep(0.15)
+        wait_for(lambda: "12 of 55: system_a" in tty.getvalue())
         job.done("Backed up 55 partitions")
     text = plain(tty.getvalue())
     assert "12 of 55: system_a" in text
@@ -309,10 +309,7 @@ def test_notes_and_waiting_steps_arent_the_dim_style(tty):
 def test_a_counted_job_draws_a_bar(tty):
     with UI(stdout=tty).busy("Writing the backup to the display", interval=0.01) as job:
         job.note("27 of 54: oem_a", 27, 54)
-        # The line redraws every 0.1 s, but a busy macOS runner took longer than a fixed 0.15 s sleep.
-        end = time.monotonic() + 10
-        while not ("█" in tty.getvalue() and "27 of 54" in tty.getvalue()) and time.monotonic() < end:
-            time.sleep(0.01)
+        wait_for(lambda: "█" in tty.getvalue() and "27 of 54" in tty.getvalue())
     frame = plain(tty.getvalue()).split("\r")[-2]
     assert "█" in frame and "░" in frame and "27 of 54: oem_a" in frame
 

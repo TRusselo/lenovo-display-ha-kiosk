@@ -8,6 +8,10 @@ What changed for people converting a display. Newest first.
   progress and skipped steps it had finished before, even when the new version had more to install. After an
   update it now checks the microphone gain and the boot fixes on the display, and redoes them only if
   something is missing.
+- **Fixes a freeze with some Wi-Fi access points.** Access points that use 802.11k, often enterprise ones, ask
+  a device which others it can hear, and the Wi-Fi driver could freeze the display on that request. The
+  boot-fix step now turns 802.11k off. Found and fixed by a user on a 10" (issue 5); the 8" has the same
+  setting. Run setup again to add it to a converted display. [Step 16](devices/amber/README.md).
 - **Amazon's wake word engine, with your own Pryon files.** `lhk setup --pryon FOLDER`, or `lhk pryond FOLDER` on a
   converted display, adds `pryond` (from lineageos-echo-kiosk-satellite) and the SELinux rules it needs, and
   copies your files to `/data/pryon`. Kiosk Satellite then offers **Amazon** as a wake word engine. Nothing of

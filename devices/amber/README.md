@@ -317,12 +317,14 @@ to the setup wizard.
 
 **Check:** with the app open, `adb shell dumpsys input | grep -c nav_input_consumer` prints `0`.
 
-## 16. `bootfix`: light sensor and volume buttons
+## 16. `bootfix`: light sensor, volume buttons and a Wi-Fi freeze
 
 - **Volume buttons:** these are GPIOs that only a Google component used to read. The fix is a small helper that
   turns presses into volume keys.
 - **Light sensor:** it appears after Kiosk Satellite has already started, so the fix restarts Kiosk Satellite
   once the sensor shows up.
+- **Wi-Fi freeze:** some access points use 802.11k to ask a device which others it can hear, and the display's
+  Wi-Fi driver can freeze on that request. The fix turns 802.11k off in the driver's config file.
 
 Build `ks-volkeys.jar` (see [docs/PYTHON.md](../../docs/PYTHON.md)) or take it from a release. Then:
 
@@ -339,10 +341,14 @@ adb shell rm -f /system/bin/ks-amp-tune   # only there if the display was set up
 adb install -r assets/bootfix/volosd/ks-volosd.apk
 adb shell appops set ks.volosd SYSTEM_ALERT_WINDOW allow
 adb shell am start-foreground-service -n ks.volosd/.VolumeOsdService
+adb pull /system/etc/firmware/wlan/qca_cld/WCNSS_qcom_cfg.ini   # change gRrmEnable=1 to gRrmEnable=0 in it
+adb push WCNSS_qcom_cfg.ini /system/etc/firmware/wlan/qca_cld/WCNSS_qcom_cfg.ini
+adb shell chmod 644 /system/etc/firmware/wlan/qca_cld/WCNSS_qcom_cfg.ini
+adb shell restorecon /system/etc/firmware/wlan/qca_cld/WCNSS_qcom_cfg.ini
 adb reboot
 ```
 
-The last three lines install the volume bar, a small app that shows "Volume N%" on screen when the volume changes
+The three `volosd` lines install the volume bar, a small app that shows "Volume N%" on screen when the volume changes
 (this display has no volume panel of its own). Starting it once lets it start itself on every boot. Its source and
 how to rebuild it are in [assets/bootfix/volosd](../../assets/bootfix/volosd/README.md).
 
@@ -352,6 +358,7 @@ how to rebuild it are in [assets/bootfix/volosd](../../assets/bootfix/volosd/REA
 - `adb shell getprop init.svc.ks_volume_keys` prints `running`
 - `adb shell dumpsys sensorservice | grep kiosk_satellite.LightSensor` finds a line
 - pressing volume up changes the volume
+- `adb shell grep gRrmEnable /system/etc/firmware/wlan/qca_cld/WCNSS_qcom_cfg.ini` prints `gRrmEnable=0`
 
 ## 17. `pryond`: Amazon's wake word engine (optional)
 

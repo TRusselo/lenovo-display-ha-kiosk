@@ -2,8 +2,17 @@
 from __future__ import annotations
 
 import contextlib
+import time
 
 from lhk.runner import CommandFailed, Result
+
+
+def wait_for(ready, timeout=10):
+    """Wait until ready() is true. For output another thread writes: a busy macOS runner took longer than
+    the fixed 0.15 s sleeps these tests had."""
+    end = time.monotonic() + timeout
+    while not ready() and time.monotonic() < end:
+        time.sleep(0.01)
 
 
 class FakeRunner:

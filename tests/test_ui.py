@@ -6,12 +6,13 @@ import time
 import pytest
 
 from lhk.ui import UI
+from tests.fakes import wait_for
 
 
 def test_busy_prints_dots_while_working_then_done():
     out = io.StringIO()
     with UI(stdout=out).busy("Writing boot_a (1 of 5)", interval=0.01):
-        time.sleep(0.1)
+        wait_for(lambda: ".." in out.getvalue())
     text = out.getvalue()
     assert text.startswith("Writing boot_a (1 of 5)")
     assert ".." in text
