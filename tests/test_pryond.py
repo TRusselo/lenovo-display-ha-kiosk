@@ -11,7 +11,7 @@ from tests.fakes import FakeRunner, FakeUI
 HELLO = {"event": "hello", "version": 2, "available": True, "missing": [], "locales": ["en-US"],
          "models": [{"model": "alexa-en-US", "locales": ["en-US"], "wake_words": ["ALEXA"],
                      "stop_words": ["STOP"], "accept_thresholds": {}}], "skipped": []}
-PS = "u:r:dumpstate:s0               nobody  1 /system/bin/pryond\n"
+PS = "u:r:dumpstate:s0               pryond\n"      # `ps -A -o LABEL,ARGS` shows the bare name
 S = ("-s", "S1", "shell")
 
 
@@ -109,7 +109,7 @@ def test_service_must_run_in_dumpstate_under_enforcing_selinux(tmp_path):
     ctx, runner = make(tmp_path, {S + ("getenforce",): Result(0, "Permissive\n")})
     with pytest.raises(pryond.PryondFailed, match="SELinux isn't enforcing"):
         pryond.verify(ctx, wait=0.01)
-    ctx, runner = make(tmp_path, {S + ("ps", "-A"): Result(0, "u:r:su:s0  root 1 /system/bin/pryond\n")})
+    ctx, runner = make(tmp_path, {S + ("ps", "-A"): Result(0, "u:r:su:s0               pryond\n")})
     with pytest.raises(pryond.PryondFailed, match="dumpstate domain"):
         pryond.verify(ctx, wait=0.01)
 
