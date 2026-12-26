@@ -1,5 +1,10 @@
+# This project is now DEPECIATED.
+# Work has moved to a new project
+# [LINEAGEOS 18.1 for lenovo smart display](https://github.com/TRusselo/lineageos-lenovo-smart-display-kiosk-satellite)
 
-# lenovo-display-ha-kiosk
+==================================================================
+
+## lenovo-display-ha-kiosk
 
 <img width="500" alt="20261110_005025_preview" src="https://github.com/user-attachments/assets/2fe74d01-364a-44ea-ae53-f39feede5279" />
 
