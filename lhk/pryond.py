@@ -158,7 +158,7 @@ def verify(ctx, wait: float = 90) -> dict:
         if shell(ctx, "getprop", "init.svc.pryond", check=False).strip() != "running":
             problems.append("init isn't running pryond")
         ps = shell(ctx, "ps", "-A", "-o", "LABEL,ARGS", check=False)
-        if not any(l.rstrip().endswith("/system/bin/pryond") and "u:r:dumpstate:s0" in l
+        if not any(l.split()[-1:] in (["pryond"], ["/system/bin/pryond"]) and "u:r:dumpstate:s0" in l
                    for l in ps.splitlines()):
             problems.append("pryond isn't running in the dumpstate domain")
         hello = _hello(ctx)
